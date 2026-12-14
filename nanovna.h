@@ -87,10 +87,10 @@
 #define __NICE_BIG_FONT__         // Add not scaled big font for menus
 #define __QUASI_PEAK__            // Add quasi peak average option
 #define __REMOTE_DESKTOP__        // Add remote desktop option
-#define __LISTEN__
+//#define __LISTEN__              // removed: room for the simple screens (app.c)
 #define __CHANNEL_POWER__
 #define __LIMITS__
-#define __CURVE_EDIT__
+//#define __CURVE_EDIT__          // removed: room for the simple screens (app.c)
 #ifdef TINYSA3
 #define __HAS_DFU__
 #define __MCU_CLOCK_SHIFT__

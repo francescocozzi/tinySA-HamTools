@@ -12,9 +12,25 @@
 
 // app_lang.h is included by ui.c before menu_top
 
-enum { APP_MENU, APP_TX };
+enum { APP_MENU, APP_TX, APP_FIND, APP_GEN, APP_BAND };
 static uint8_t app_page;
 static uint8_t app_sel;
+static uint8_t app_band = 7;            // 20m
+
+// Bands for "find signal" and "band spectrum": IARU Region 1 limits
+typedef struct { char name[6]; uint32_t lo, hi; } app_band_t;
+static const app_band_t app_bands[] = {
+  {"LOW",    100000, 350000000}, {"HIGH", 240000000, 960000000},
+  {"160m",  1810000,   2000000}, {"80m",    3500000,   3800000},
+  {"60m",   5351500,   5366500}, {"40m",    7000000,   7200000},
+  {"30m",  10100000,  10150000}, {"20m",   14000000,  14350000},
+  {"17m",  18068000,  18168000}, {"15m",   21000000,  21450000},
+  {"12m",  24890000,  24990000}, {"10m",   28000000,  29700000},
+  {"6m",   50000000,  52000000}, {"4m",    70000000,  70500000},
+  {"2m",  144000000, 146000000}, {"70cm", 430000000, 440000000},
+};
+#define BAND_COUNT  (int)(sizeof(app_bands) / sizeof(app_bands[0]))
+#define LOW_MAX     350000000           // the LOW input and output end here; HIGH above
 
 #define BAR_H      18
 #define KEY_Y      (LCD_HEIGHT - 26)
@@ -73,7 +89,7 @@ static int app_key_at(int x, int y, int n)
 }
 
 // ---- the list menu ----------------------------------------------------------------
-static const char *const menu_items[] = { T_TX_CHECK, T_FULL_INSTRUMENT };
+static const char *const menu_items[] = { T_TX_CHECK, T_FIND, T_GENERATOR, T_BAND_SPECTRUM, T_FULL_INSTRUMENT };
 #define MENU_COUNT  (int)(sizeof(menu_items) / sizeof(menu_items[0]))
 
 static void menu_row(int i)
@@ -96,12 +112,12 @@ static void menu_draw(void)
   app_keys(keys, 3);
 }
 
-static void tx_open(void);
+static void tx_open(uint8_t page);
+static void gen_open(void);
+static void band_open(void);
 
-static void menu_open_item(int i)
+static void app_classic(void)           // give the classic tinySA screen back
 {
-  if (i == 0) { tx_open(); return; }
-  // the classic tinySA: give its screen back
   ui_mode = UI_NORMAL;
   area_width  = AREA_WIDTH_NORMAL;
   area_height = AREA_HEIGHT_NORMAL;
@@ -110,6 +126,17 @@ static void menu_open_item(int i)
   redraw_frame();
   request_to_redraw_grid();
   redraw_request |= REDRAW_AREA | REDRAW_FREQUENCY | REDRAW_CAL_STATUS | REDRAW_BATTERY;
+}
+
+static void menu_open_item(int i)
+{
+  switch (i) {
+  case 0: tx_open(APP_TX); break;
+  case 1: tx_open(APP_FIND); break;
+  case 2: gen_open(); break;
+  case 3: band_open(); break;
+  default: app_classic(); break;
+  }
 }
 
 static void menu_select(int i)
@@ -124,6 +151,7 @@ void app_open_menu(void)
 {
   ui_mode = UI_APP;
   app_page = APP_MENU;
+  if (setting.mode == M_GENLOW) set_mode(M_LOW);    // the generator stops here
   menu_draw();
 }
 
@@ -139,6 +167,7 @@ void app_open_menu(void)
 #define TX_NO_CARRIER   (-70)           // dBm at the input of the tinySA
 #define TX_INPUT_HIGH   (-10)           // above it the tinySA adds harmonics of its own
 #define TX_INPUT_DANGER  0
+#define FIND_MIN        (-90)           // dBm at the input: weaker is noise for "find signal"
 
 enum { ST_WIDE, ST_ZOOM1, ST_ZOOM2, ST_ZOOM3, ST_HARM };
 static uint8_t  tx_state, tx_harm;      // tx_harm: 2..TX_HARM_MAX while in ST_HARM
@@ -148,6 +177,8 @@ static freq_t   tx_freq, tx_spur_freq;
 static float    tx_dbm, tx_spur_dbm;
 static float    tx_harm_dbm[TX_HARM_MAX - 1];
 static uint8_t  tx_harm_ok;             // bit n-2: harmonic n measured
+static freq_t   tx_lo, tx_hi;           // range of the wide sweep
+#define IS_FIND     (app_page == APP_FIND)
 
 static void tx_range(freq_t start, freq_t stop)
 {
@@ -160,12 +191,17 @@ static void tx_center(freq_t f, freq_t span)
   tx_range(f > span / 2 ? f - span / 2 : 0, f + span / 2);
 }
 
+// strongest point; below 3 MHz only when the sweep starts there on purpose
+// (the LO feedthrough of the wide LOW sweep would win otherwise)
 static int tx_peak(void)
 {
-  int best = 0;
-  for (int i = 1; i < sweep_points; i++)
-    if (actual_t[i] > actual_t[best]) best = i;
-  return best;
+  int best = -1;
+  bool skip = tx_state == ST_WIDE && tx_lo < 1500000;
+  for (int i = 0; i < sweep_points; i++) {
+    if (skip && getFrequency(i) < 3000000) continue;
+    if (best < 0 || actual_t[i] > actual_t[best]) best = i;
+  }
+  return best < 0 ? 0 : best;
 }
 
 static void fmt_mhz(char *buf, int len, freq_t f)
@@ -175,9 +211,10 @@ static void fmt_mhz(char *buf, int len, freq_t f)
 
 static void tx_draw_bar(void)
 {
-  char r[16];
-  plot_printf(r, sizeof r, T_ATT_FMT, tx_att);
-  app_bar(T_TX_TITLE, r);
+  char r[24];
+  if (IS_FIND) plot_printf(r, sizeof r, "%s  " T_ATT_FMT, app_bands[app_band].name, tx_att);
+  else         plot_printf(r, sizeof r, T_ATT_FMT, tx_att);
+  app_bar(IS_FIND ? T_FIND_TITLE : T_TX_TITLE, r);
 }
 
 static void tx_draw(void)
@@ -185,6 +222,15 @@ static void tx_draw(void)
   char buf[40], f[16];
   int y = BAR_H + 4;
   app_box(0, BAR_H, LCD_WIDTH, KEY_Y - BAR_H, LCD_BG_COLOR);
+  if (!tx_have && IS_FIND) {
+    app_colors(LCD_FG_COLOR, LCD_BG_COLOR);
+    ili9341_drawstring_10x14(T_NO_SIGNAL, 8, y + 20);
+    app_colors(LCD_GRID_COLOR, LCD_BG_COLOR);
+    lcd_printf(8, y + 46, T_NO_SIGNAL_HELP1, FIND_MIN);
+    lcd_printf(8, y + 60, T_NO_SIGNAL_HELP2);
+    lcd_printf(8, y + 82, T_FIND_HELP);
+    return;
+  }
   if (!tx_have) {
     app_colors(LCD_FG_COLOR, LCD_BG_COLOR);
     ili9341_drawstring_10x14(T_NO_CARRIER, 8, y + 20);
@@ -213,6 +259,13 @@ static void tx_draw(void)
                in > TX_INPUT_HIGH   ? LCD_TRACE_1_COLOR : LCD_GRID_COLOR;
   app_colors(c, LCD_BG_COLOR);
   lcd_printf(8, y + 52, "%s%s", buf, in > TX_INPUT_HIGH ? T_INPUT_HIGH : "");
+  if (IS_FIND) {
+    const app_band_t *b = &app_bands[app_band];
+    app_colors(LCD_GRID_COLOR, LCD_BG_COLOR);
+    lcd_printf(8, y + 76, T_FIND_RANGE, b->name, (int)(b->lo / 1000), (int)(b->hi / 1000));
+    lcd_printf(8, y + 98, T_FIND_HELP);
+    return;
+  }
   // harmonics
   y += 70;
   for (int n = 2; n <= TX_HARM_MAX; n++, y += 15) {
@@ -257,7 +310,7 @@ static void tx_status(const char *s)
 static void tx_start_wide(void)
 {
   tx_state = ST_WIDE;
-  tx_range(TX_WIDE_START, TX_WIDE_STOP);
+  tx_range(tx_lo, tx_hi);
   tx_status(T_SEARCHING);
 }
 
@@ -271,20 +324,42 @@ static void tx_set_att(int a)
   tx_draw();
 }
 
-static void tx_open(void)
+static void app_input(freq_t hi)        // LOW input up to 350 MHz, HIGH above
 {
-  app_page = APP_TX;
+  int m = hi > LOW_MAX ? M_HIGH : M_LOW;
+  if (setting.mode != m) set_mode(m);
+  set_RBW(0);                           // auto
+}
+
+static void find_keys(void)
+{
+  static const char *const keys[] = { T_KEY_BAND_DOWN, T_KEY_BAND_UP, T_KEY_ATT, T_KEY_MENU };
+  app_keys(keys, 4);
+}
+
+static void tx_open(uint8_t page)
+{
+  app_page = page;
   ili9341_set_background(LCD_BG_COLOR);
   ili9341_clear_screen();
-  if (setting.mode != M_LOW) set_mode(M_LOW);
-  set_RBW(0);                           // auto
+  if (IS_FIND) {
+    tx_lo = app_bands[app_band].lo;
+    tx_hi = app_bands[app_band].hi;
+  } else {
+    tx_lo = TX_WIDE_START;
+    tx_hi = TX_WIDE_STOP;
+  }
+  app_input(tx_hi);
   set_external_gain(-tx_att);
   tx_have = false;
   tx_harm_ok = 0;
   tx_draw_bar();
   tx_draw();
-  static const char *const keys[] = { T_KEY_ATT_DOWN, T_KEY_ATT_UP, T_KEY_MENU };
-  app_keys(keys, 3);
+  if (IS_FIND) find_keys();
+  else {
+    static const char *const keys[] = { T_KEY_ATT_DOWN, T_KEY_ATT_UP, T_KEY_MENU };
+    app_keys(keys, 3);
+  }
   tx_start_wide();
 }
 
@@ -311,13 +386,13 @@ static void tx_sweep_done(void)
   freq_t pf = getFrequency(p);
   switch (tx_state) {
   case ST_WIDE:
-    if (actual_t[p] - tx_att < TX_NO_CARRIER || pf < 3000000) {
+    if (actual_t[p] - tx_att < (IS_FIND ? FIND_MIN : TX_NO_CARRIER)) {
       if (tx_have) { tx_have = false; tx_draw(); }
       tx_start_wide();
       return;
     }
     tx_freq = pf;
-    tx_find_spur();
+    if (!IS_FIND) tx_find_spur();
     tx_state = ST_ZOOM1;
     tx_center(pf, 4000000);
     tx_status(T_MEASURING_CARRIER);
@@ -343,7 +418,7 @@ static void tx_sweep_done(void)
     break;
   }
   tx_draw();
-  if (tx_harm <= TX_HARM_MAX && tx_freq * tx_harm <= TX_WIDE_STOP) {
+  if (!IS_FIND && tx_harm <= TX_HARM_MAX && tx_freq * tx_harm <= TX_WIDE_STOP) {
     char s[24];
     plot_printf(s, sizeof s, T_MEASURING_HARM, tx_harm);
     tx_state = ST_HARM;
@@ -354,10 +429,126 @@ static void tx_sweep_done(void)
   }
 }
 
+// ---- generator: the LOW output, CW ------------------------------------------------------
+static freq_t gen_freq = 10000000;
+static int16_t gen_level = -40;         // dBm
+static uint8_t gen_field, gen_step = 3; // field 0 frequency, 1 level; step index
+static const uint32_t gen_steps[] = { 1000, 10000, 100000, 1000000, 10000000 };
+
+static void gen_draw(void)
+{
+  char f[16];
+  int y = BAR_H + 8;
+  app_box(0, BAR_H, LCD_WIDTH, KEY_Y - BAR_H, LCD_BG_COLOR);
+  fmt_mhz(f, sizeof f, gen_freq);
+  app_colors(gen_field == 0 ? LCD_TRACE_1_COLOR : LCD_FG_COLOR, LCD_BG_COLOR);
+  int x = ili9341_drawstring_size(f, 8, y, 2, LCD_WIDTH);
+  lcd_printf(x + 4, y + 16, "MHz");
+  plot_printf(f, sizeof f, "%d dBm", gen_level);
+  app_colors(gen_field == 1 ? LCD_TRACE_1_COLOR : LCD_FG_COLOR, LCD_BG_COLOR);
+  ili9341_drawstring_size(f, 8, y + 36, 2, LCD_WIDTH);
+  app_colors(LCD_GRID_COLOR, LCD_BG_COLOR);
+  if (gen_field == 0) plot_printf(f, sizeof f, "%d kHz", (int)(gen_steps[gen_step] / 1000));
+  else                plot_printf(f, sizeof f, "%d dB", gen_step ? 10 : 1);
+  lcd_printf(8, y + 80, T_GEN_STEP, gen_field == 0 ? T_GEN_FREQ : T_GEN_LEVEL, f);
+  lcd_printf(8, y + 102, T_GEN_RANGE, (int)level_min(), (int)level_max());
+  lcd_printf(8, y + 116, T_GEN_ON);
+  lcd_printf(8, y + 130, T_GEN_HELP);
+}
+
+static void gen_apply(void)
+{
+  if (gen_freq < 100000) gen_freq = 100000;
+  if (gen_freq > LOW_MAX) gen_freq = LOW_MAX;
+  if (gen_level < level_min()) gen_level = level_min();
+  if (gen_level > level_max()) gen_level = level_max();
+  set_sweep_frequency(ST_CW, gen_freq);
+  set_level(gen_level);
+  gen_draw();
+}
+
+static void gen_open(void)
+{
+  app_page = APP_GEN;
+  ili9341_set_background(LCD_BG_COLOR);
+  ili9341_clear_screen();
+  if (setting.mode != M_GENLOW) set_mode(M_GENLOW);
+  set_external_gain(0);
+  app_bar(T_GEN_TITLE, T_GEN_OUTPUT);
+  static const char *const keys[] = { T_KEY_FIELD, T_KEY_STEP, T_KEY_MENU };
+  app_keys(keys, 3);
+  gen_apply();
+}
+
+static void gen_jog(int dir)
+{
+  if (gen_field == 0) {
+    freq_t s = gen_steps[gen_step];
+    gen_freq = (gen_freq / s) * s;      // onto the step
+    if (dir > 0) gen_freq += s; else if (gen_freq > s) gen_freq -= s;
+  } else {
+    gen_level += dir * (gen_step ? 10 : 1);
+  }
+  gen_apply();
+}
+
+static void gen_key(int k)
+{
+  if (k == 0) { gen_field ^= 1; gen_step = gen_field ? 0 : 3; }
+  else if (k == 1) gen_step = gen_field ? !gen_step : (gen_step + 1) % 5;
+  else { app_open_menu(); return; }
+  gen_draw();
+}
+
+// ---- band spectrum: pick a band, then the classic spectrum on it ----------------------
+static void band_draw(void)
+{
+  char f[32];
+  const app_band_t *b = &app_bands[app_band];
+  app_box(0, BAR_H, LCD_WIDTH, KEY_Y - BAR_H, LCD_BG_COLOR);
+  app_colors(LCD_TRACE_1_COLOR, LCD_BG_COLOR);
+  ili9341_drawstring_size(b->name, 8, BAR_H + 12, 3, LCD_WIDTH);
+  plot_printf(f, sizeof f, "%d - %d kHz", (int)(b->lo / 1000), (int)(b->hi / 1000));
+  app_colors(LCD_FG_COLOR, LCD_BG_COLOR);
+  ili9341_drawstring_10x14(f, 8, BAR_H + 56);
+  app_colors(LCD_GRID_COLOR, LCD_BG_COLOR);
+  lcd_printf(8, BAR_H + 80, b->hi > LOW_MAX ? T_BAND_HIGH : T_BAND_LOW);
+  lcd_printf(8, BAR_H + 102, T_BAND_HELP1);
+  lcd_printf(8, BAR_H + 116, T_BAND_HELP2);
+}
+
+static void band_open(void)
+{
+  app_page = APP_BAND;
+  ili9341_set_background(LCD_BG_COLOR);
+  ili9341_clear_screen();
+  app_bar(T_BAND_TITLE, NULL);
+  static const char *const keys[] = { T_KEY_BAND_DOWN, T_KEY_BAND_UP, T_KEY_OPEN, T_KEY_MENU };
+  app_keys(keys, 4);
+  band_draw();
+}
+
+static void band_go(void)
+{
+  const app_band_t *b = &app_bands[app_band];
+  app_input(b->hi);
+  set_external_gain(0);
+  tx_range(b->lo, b->hi);
+  config.hambands |= 1;                 // band limits on the spectrum (not saved)
+  app_classic();
+}
+
+static void band_step(int d)
+{
+  app_band = (app_band + d + BAND_COUNT) % BAND_COUNT;
+  if (app_page == APP_BAND) { band_draw(); return; }
+  tx_open(APP_FIND);                    // find signal: start again on the new band
+}
+
 // ---- events ------------------------------------------------------------------------------
 void app_sweep_done(void)
 {
-  if (ui_mode == UI_APP && app_page == APP_TX) tx_sweep_done();
+  if (ui_mode == UI_APP && (app_page == APP_TX || app_page == APP_FIND)) tx_sweep_done();
 }
 
 static void app_lever(void)
@@ -370,9 +561,17 @@ static void app_lever(void)
     else if (status & EVT_DOWN) menu_select(app_sel + 1);
     return;
   }
-  if (status & EVT_BUTTON_SINGLE_CLICK) app_open_menu();
-  else if (status & EVT_UP) tx_set_att(tx_att + 1);
-  else if (status & EVT_DOWN) tx_set_att(tx_att - 1);
+  int d = status & EVT_UP ? 1 : status & EVT_DOWN ? -1 : 0;
+  if (app_page == APP_GEN) {
+    if (status & EVT_BUTTON_SINGLE_CLICK) gen_key(0);
+    else if (d) gen_jog(d);
+    return;
+  }
+  if (status & EVT_BUTTON_SINGLE_CLICK) {
+    if (app_page == APP_BAND) band_go(); else app_open_menu();
+  }
+  else if (app_page == APP_TX) { if (d) tx_set_att(tx_att + d); }
+  else if (d) band_step(d);
 }
 
 static void app_touch(int x, int y)
@@ -386,10 +585,24 @@ static void app_touch(int x, int y)
     else if (y >= ROW_Y0 && y < ROW_Y0 + MENU_COUNT * ROW_H) menu_open_item((y - ROW_Y0) / ROW_H);
     return;
   }
-  int k = app_key_at(x, y, 3);
-  if (k == 0) tx_set_att(tx_att - 10);
-  else if (k == 1) tx_set_att(tx_att + 10);
-  else if (k == 2) app_open_menu();
+  if (app_page == APP_GEN) {
+    int k = app_key_at(x, y, 3);
+    if (k >= 0) gen_key(k);
+    else gen_field = y < BAR_H + 44 ? 0 : 1, gen_draw();    // touch a value to pick it
+    return;
+  }
+  if (app_page == APP_TX) {
+    int k = app_key_at(x, y, 3);
+    if (k == 0) tx_set_att(tx_att - 10);
+    else if (k == 1) tx_set_att(tx_att + 10);
+    else if (k == 2) app_open_menu();
+    return;
+  }
+  int k = app_key_at(x, y, 4);          // find signal and band spectrum
+  if (k == 0) band_step(-1);
+  else if (k == 1) band_step(1);
+  else if (k == 2) { if (app_page == APP_BAND) band_go(); else tx_set_att(tx_att >= 60 ? 0 : tx_att + 10); }
+  else if (k == 3) app_open_menu();
 }
 
 static UI_FUNCTION_CALLBACK(menu_app_cb)
