@@ -52,22 +52,18 @@ bottom of each screen do the same by touch.
 
 ## Companion web page
 
-**https://francescocozzi.github.io/tinySA-HamTools/** connects to the tinySA
-over USB from the browser (Web Serial: Chrome, Edge or Opera on a computer;
-not Safari or Firefox). Nothing to install. In English and Italian.
+Open https://francescocozzi.github.io/tinySA-HamTools/ in Chrome, Edge or Opera on a computer, connect the tinySA with USB and press **Connect**. Nothing to install (Web Serial). English and Italian.
 
-- **Spectrum**: start, stop, points, RBW and external attenuator, with the
-  IARU bands ready; the HIGH input above 350 MHz; max hold, a marker,
-  CSV and PNG.
-- **TX report**: the transmitter check with more room than on the
-  instrument: harmonics 2 to 10 up to 960 MHz (HIGH input above 350 MHz) and
-  the strongest spur over 1-960 MHz, printable or saved as CSV.
-- **Generator**: CW on the LOW output, frequency and level.
-- **Screen**: the screen of the tinySA, saved as PNG.
-- **Console**: every console command of the firmware.
+Every measuring tool has the same guide: what you need, a connection drawing, safety checks, steps to tick, how to read the result and the limits of the measurement.
 
-The page works with the official firmware too, apart from its hints about
-the simple screens. Its source is `docs/index.html`.
+- **Transmitters**: transmitter report (carrier, power, harmonics up to 960 MHz, strongest spur; print or CSV).
+- **Signals and spectrum**: spectrum with amateur band presets, max hold, marker, CSV and PNG.
+- **Signal generator**: CW on the LOW output; a badge in the header shows while it is on.
+- **Calculators** (no tinySA needed): signal levels (dBm, W, V, µV, dBµV, S units), attenuator for a transmitter, π and T pads with E24 values, SWR and return loss, coax loss, antenna and stub lengths, harmonics of a frequency.
+- **Instrument**: screen capture, console with every firmware command.
+- **Log**: measurements saved in the browser with notes and station details; print the ones you need, export or import as JSON.
+
+The page is in `docs/` (plain HTML, CSS and JavaScript, no build step).
 
 ## Measuring a transmitter safely
 
