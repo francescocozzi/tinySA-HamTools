@@ -78,6 +78,9 @@ int8_t previous_marker = MARKER_INVALID;
 
 enum {
   UI_NORMAL, UI_MENU, UI_KEYPAD,
+#ifdef __APP__
+  UI_APP,                               // the simple screens of app.c, full screen
+#endif
 #ifdef __SD_FILE_BROWSER__
   UI_BROWSER,
 #endif
@@ -263,6 +266,9 @@ void set_ui_text(char *text)
 
 bool isFullScreenMode(void) {
   if (UI_OFF) return true;              // draw_all() and the sweep progress bar draw nothing
+#ifdef __APP__
+  if (ui_mode == UI_APP) return true;
+#endif
 #ifdef __SD_FILE_BROWSER__
   return ui_mode == UI_BROWSER;
 #else
@@ -5834,7 +5840,14 @@ const menuitem_t menu_mode[] = {
 };
 #endif
 
+#ifdef __APP__
+#include "app_lang.h"
+static UI_FUNCTION_CALLBACK(menu_app_cb);
+#endif
 static const menuitem_t menu_top[] = {
+#ifdef __APP__
+  { MT_CALLBACK, 0,  T_MENU_ITEM,  menu_app_cb},
+#endif
   { MT_ADV_CALLBACK,0,             "PAUSE",    menu_pause_acb},
   { MT_SUBMENU,  0, "PRESET",       menu_load_preset},
   { MT_SUBMENU,  0, "FREQUENCY",    menu_stimulus},
@@ -8421,10 +8434,20 @@ ui_process_keypad(void)
   //redraw_all();
 }
 
+#ifdef __APP__
+static void app_lever(void);
+static void app_touch(int x, int y);
+#endif
+
 static void
 ui_process_lever(void)
 {
   switch (ui_mode) {
+#ifdef __APP__
+  case UI_APP:
+    app_lever();
+    break;
+#endif
   case UI_NORMAL:
     ui_process_normal_lever();
     break;
@@ -8871,6 +8894,11 @@ void ui_process_touch(void)
   if (status == EVT_TOUCH_PRESSED || status == EVT_TOUCH_DOWN) {
     touch_position(&touch_x, &touch_y);
     switch (ui_mode) {
+#ifdef __APP__
+    case UI_APP:
+      app_touch(touch_x, touch_y);
+      break;
+#endif
     case UI_NORMAL:
 #ifdef __USE_SD_CARD__
       if (SDIS_IS_ENABLED && made_screenshot(touch_x, touch_y))
@@ -9056,3 +9084,5 @@ int check_touched(void)
 }
 
 #pragma GCC pop_options
+
+#include "app.c"

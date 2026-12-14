@@ -95,6 +95,7 @@
 #define __HAS_DFU__
 #define __MCU_CLOCK_SHIFT__
 #define __HAM_BAND__
+#define __APP__                   // simple screens for radio amateurs (app.c)
 #endif
 #ifdef TINYSA4
 #define __BANDS__
@@ -308,6 +309,10 @@ void shell_run_pending(bool ui_wait);   // run a console command in the sweep th
 int usage_printf(const char *fmt, ...);
 void clear_backup(void);
 const char *get_hw_version_text(void);
+#ifdef __APP__
+void app_sweep_done(void);
+void app_open_menu(void);
+#endif
 
 #ifdef __REMOTE_DESKTOP__
 extern uint8_t remote_mouse_down;

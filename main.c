@@ -219,6 +219,9 @@ static THD_FUNCTION(Thread1, arg)
   ui_init();
   //Initialize graph plotting
   plot_init();
+#ifdef __APP__
+  app_open_menu();                      // the simple screens first
+#endif
 
 #ifdef __SD_CARD_LOAD__
   sd_card_load_config("autoload.ini");
@@ -370,6 +373,9 @@ static THD_FUNCTION(Thread1, arg)
           redraw_request |= REDRAW_MARKER;
         }
       }
+#ifdef __APP__
+      app_sweep_done();
+#endif
     }
 
 #ifdef __USE_RTC__
