@@ -50,6 +50,25 @@ At power-on the instrument shows the **MAIN MENU**:
 The jog moves and changes values, a push opens or picks; the keys at the
 bottom of each screen do the same by touch.
 
+## Companion web page
+
+**https://francescocozzi.github.io/tinySA-HamTools/** connects to the tinySA
+over USB from the browser (Web Serial: Chrome, Edge or Opera on a computer;
+not Safari or Firefox). Nothing to install. In English and Italian.
+
+- **Spectrum**: start, stop, points, RBW and external attenuator, with the
+  IARU bands ready; the HIGH input above 350 MHz; max hold, a marker,
+  CSV and PNG.
+- **TX report**: the transmitter check with more room than on the
+  instrument: harmonics 2 to 10 up to 960 MHz (HIGH input above 350 MHz) and
+  the strongest spur over 1-960 MHz, printable or saved as CSV.
+- **Generator**: CW on the LOW output, frequency and level.
+- **Screen**: the screen of the tinySA, saved as PNG.
+- **Console**: every console command of the firmware.
+
+The page works with the official firmware too, apart from its hints about
+the simple screens. Its source is `docs/index.html`.
+
 ## Measuring a transmitter safely
 
 The tinySA basic takes at most **+10 dBm** at its input. A 5 W transmitter is
