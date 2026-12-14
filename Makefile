@@ -293,6 +293,12 @@ UDEFS = -DSHELL_CMD_TEST_ENABLED=FALSE -DSHELL_CMD_MEM_ENABLED=FALSE -DARM_MATH_
 endif
 
 # Define ASM defines here
+# Language of the simple screens (app.c): en (default) or it. Run make clean
+# when changing it: the objects do not depend on this flag.
+ifeq ($(UI_LANG),it)
+UDEFS += -DUI_LANG_IT
+endif
+
 UADEFS =
 
 # List all user directories here

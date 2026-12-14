@@ -1,137 +1,108 @@
-tinySA - tiny Spectrum Analyzer
-==========================================================
+# tinySA HamTools
 
-[![GitHub release](http://img.shields.io/github/release/erikkaashoek/tinySA.svg?style=flat)][release]
-[![CircleCI](https://circleci.com/gh/erikkaashoek/tinySA.svg?style=shield)](https://circleci.com/gh/erikkaashoek/tinySA)
+Firmware for the **tinySA basic** (the original model) with a simple list
+menu for radio amateurs on top of the official tinySA firmware. Every
+function of the instrument is still there: one entry gives the classic
+screens back, and the classic menu has a way back to the simple one.
 
-[release]: https://github.com/erikkaashoek/tinySA/releases
+It is a fork of [erikkaashoek/tinySA](https://github.com/erikkaashoek/tinySA)
+(v1.4-345). The idea of simple, task-oriented screens comes from
+[NanoVNA-DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) and from
+the author's
+[NanoVNA-V2Plus4-AntennaCheck](https://github.com/francescocozzi/NanoVNA-V2Plus4-AntennaCheck).
 
-<div align="center">
-<img src="/doc/tinySA.jpg" width="480px">
-</div>
+> **Unofficial firmware.** Use it at your own risk. The tinySA updates through
+> the DFU loader in the ROM of its processor, so the official firmware can
+> always be written back.
 
-# About
+## What it does
 
-tinySA is very tiny handheld Spectrum Analyzer (SA). It is
-standalone with lcd display, portable device with battery. This
-project aim to provide an useful instrument for the RF 
-enthusiast.
+At power-on the instrument shows the **MAIN MENU**:
 
-This repository contains source of tinySA firmware.
+| Entry | What it does |
+|---|---|
+| **Transmitter check** | Finds the carrier on the LOW input (1-350 MHz) and measures its frequency and power (dBm and W), the level at the input of the tinySA, harmonics 2 to 5 in dBc and the worst spur. Green below -40 dBc (a reference, not a rule). The external attenuator is set on the screen (0-70 dB) and added to every reading. |
+| **Find signal** | The strongest signal in an amateur band (IARU Region 1, 160 m to 70 cm) or over the whole LOW or HIGH input, with frequency and level. The HIGH input is used above 350 MHz. |
+| **Generator** | A CW signal on the LOW output, 0.1 to 350 MHz, with frequency and level on the jog and a chosen step. The output stops when you go back to the menu. |
+| **Band spectrum** | Pick a band and the classic spectrum opens on it, with the band limits marked. |
+| **Full instrument** | The classic tinySA screens and menus. **SIMPLE MENU**, the first item of the classic menu, comes back. |
 
-# Support
+The jog moves and changes values, a push opens or picks; the keys at the
+bottom of each screen do the same by touch.
 
-General tinySA support questions should be posted here: https://groups.io/g/tinysa/messages
+## Measuring a transmitter safely
 
-Use github issue list only for firmware bugs and preferrably cross post to: https://groups.io/g/tinysa/messages
+The tinySA basic takes at most **+10 dBm** at its input. A 5 W transmitter is
++37 dBm: always use an attenuator (or a dummy load with a sampling port) rated
+for the power, set its value with **ATT**, and start with the lowest power of
+the radio. The screen shows the level at the tinySA input: yellow above
+-10 dBm (the tinySA starts adding harmonics of its own), red above 0 dBm.
 
-## Prepare ARM Cross Tools
+## Compatibility
 
-The released firmware is built with **Arm GNU Toolchain 11.3.Rel1** (arm-none-eabi-gcc 11.3.1 20220712), on Windows the "GNU Tools ARM Embedded\11.3 2022.08" toolchain of ChibiStudio. Use exactly this version. Parts of the firmware depend on how fast the compiled code runs, and firmware built with other gcc versions is known to show noise or fail the self test (issues #70 and #152).
+- **tinySA basic** (STM32F072): tested on hardware v0.3.
+- **tinySA Ultra / Ultra+**: not supported. The simple screens are built only
+  for the basic model; the Ultra code of the upstream firmware is untouched.
 
-All versions are on the [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) page. Check the version in use with
+## Limits
 
-    $ arm-none-eabi-gcc --version
+- The frequency reading is good to about +-1.5 kHz (the narrowest sweep uses
+  the automatic RBW).
+- Attenuator, band and generator settings are not kept across power-off.
+- Only the LOW input is used by the transmitter check, so harmonics above
+  350 MHz are not measured (shown as "above 350 MHz").
+- Flash is almost full. To make room, two features of the official firmware
+  are disabled: the audio listen mode (`__LISTEN__`) and the editor of the
+  level correction tables (`__CURVE_EDIT__`; correction saved before keeps
+  working).
 
-### MacOSX
+## Languages
 
-Install the cross tools and the firmware updating tool.
+English by default; Italian with `UI_LANG=it`. The texts are in
+`app_lang.h` (English) and `app_lang_it.h` (Italian), with the same keys and
+the same placeholders. The font has no accented letters.
 
-    $ curl -LO https://developer.arm.com/-/media/Files/downloads/gnu/11.3.rel1/binrel/arm-gnu-toolchain-11.3.rel1-darwin-x86_64-arm-none-eabi.tar.xz
-    $ sudo tar xfJ arm-gnu-toolchain-11.3.rel1-darwin-x86_64-arm-none-eabi.tar.xz -C /usr/local
-    $ PATH=/usr/local/arm-gnu-toolchain-11.3.rel1-darwin-x86_64-arm-none-eabi/bin:$PATH
-    $ brew install dfu-util
+## Building
 
-### Linux (ubuntu)
+Use **Arm GNU Toolchain 11.3.Rel1** exactly, as the upstream firmware asks:
+parts of the firmware depend on how fast the code runs, and other versions
+show noise or fail the self test.
 
-    $ wget https://developer.arm.com/-/media/Files/downloads/gnu/11.3.rel1/binrel/arm-gnu-toolchain-11.3.rel1-x86_64-arm-none-eabi.tar.xz
-    $ sudo tar xfJ arm-gnu-toolchain-11.3.rel1-x86_64-arm-none-eabi.tar.xz -C /usr/local
-    $ PATH=/usr/local/arm-gnu-toolchain-11.3.rel1-x86_64-arm-none-eabi/bin:$PATH
-    $ sudo apt install -y dfu-util
+```
+git submodule update --init
+make TARGET=F072                 # English
+make clean && make TARGET=F072 UI_LANG=it   # Italian
+```
 
-## Fetch source code
+The binary is `build/tinySA.bin`.
 
-Fetch source and submodule.
+## Flashing
 
-    $ git clone https://github.com/erikkaashoek/tinySA.git
-    $ cd tinySA
-    $ git submodule update --init --recursive
+1. Put the tinySA in DFU mode: CONFIG -> MORE -> DFU, or switch it on with
+   the jog pushed. The screen stays dark.
+2. Write the firmware with [dfu-util](https://dfu-util.sourceforge.net/):
+   ```
+   dfu-util -a 0 -d 0483:df11 -s 0x08000000:leave -D tinySA.bin
+   ```
+3. Coming from a much older firmware, the configuration is reset: redo the
+   touch calibration and the LEVEL CAL (CAL output to LOW input with a short
+   cable), then run the SELF TEST.
 
-## Build
+To keep a copy of what is on the instrument before flashing, read the whole
+flash in DFU mode:
+```
+dfu-util -a 0 -d 0483:df11 -s 0x08000000:131072 -U backup.bin
+```
 
-Just make in the directory.
+## Tools
 
-    $ make
+`tools/tinysa_screenshot.py` saves the screen as a PNG over USB
+(needs `pyserial`).
 
-For tinySA Ultra use this command
+## Licence and credits
 
-    $ make TARGET="F303"
+GPL v3, as the upstream firmware. Thanks to Erik Kaashoek and the tinySA
+contributors for the firmware this builds on, and to HamRadioDude for
+NanoVNA-DipStick. The original README is in `README.upstream.md`.
 
-### Build firmware using docker
-
-Using [this docker image](https://hub.docker.com/r/edy555/arm-embedded) and without installing arm toolchain, you can build the firmware. Note that this image has gcc 8.2, not the release toolchain (see above).
-
-    $ cd tinySA
-    $ docker run -it --rm -v $(PWD):/work edy555/arm-embedded:8.2 make
-
-## Flash firmware
-
-First, make device enter DFU mode by one of following methods.
-
-* Jumper BOOT0 pin at powering device
-* Select menu Config->DFU (needs recent firmware)
-
-Then, flash firmware using dfu-util via USB.
-
-    $ dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D build/ch.bin
-
-Or simply use make.
-
-    $ make flash
-
-### Update from the SD card (tinySA Ultra)
-
-The tinySA Ultra can install a new firmware from its SD card, without DFU:
-
-1. Copy the firmware `.bin` file to the root folder of the SD card, for example with STORAGE→USB DISK. Eject the drive when the copy is done.
-2. Select STORAGE→UPDATE FIRMWARE, pick the file and confirm with UPDATE.
-3. The tinySA checks the file, programs it in about 10 seconds and restarts. Do not switch it off or remove the SD card during the update. If the card is removed anyway, the update waits and continues when it is inserted again.
-
-Settings, calibration and presets are kept. The shell command `fwupdate {file}` checks a file without changing anything, `fwupdate {file} flash` installs it.
-
-Only firmware that contains the update header (from this version on) can be installed from the SD card; older versions and the tinySA basic firmware are refused. If an update is interrupted, the tinySA does not start: hold the jog button while switching on to enter DFU mode and flash the firmware with a PC as above.
-
-## Companion Tools
-
-There are several numbers of great companion PC tools from third-party.
-
-* [Soon to come](https://github.com/erikkaashoek/tinySA-Win) by Erik
-* [tinySASaver](https://github.com/erikkaashoek/tinySA-saver) by Erik
-
-## Documentation
-
-* [tinySA User Guide](https://tinySA.org/wiki/)
-
-## Reference
-
-* [Specification](https://tinysa.org/wiki/pmwiki.php?n=Main.Specification)
-* [Technical info](https://tinysa.org/wiki/pmwiki.php?n=Main.TechnicalDescription)
-
-## Note
-
-tinySA is a trademark owned by its respective owner. Unauthorized use the the name tinySA not permitted
-
-## Authorized Distributor
-
-* [See the Wiki](https://tinysa.org/wiki/pmwiki.php?n=Main.Buying)
-
-## Credit
-
-* [@erikkaashoek](https://github.com/erikkaashoek)
-
-### Contributors
-
-* [@edy555](https://github.com/edy555)
-* [@hugen79](https://github.com/hugen79)
-* [@cho45](https://github.com/cho45)
-* [@DiSlord](https://github.com/DiSlord/)
+73 de IZ7KHR
