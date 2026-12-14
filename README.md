@@ -15,6 +15,26 @@ the author's
 > the DFU loader in the ROM of its processor, so the official firmware can
 > always be written back.
 
+## Screenshots
+
+Captured from a tinySA basic over USB with `tools/tinysa_screenshot.py`; the
+signal is the 30 MHz CAL output of the tinySA itself, on the LOW input.
+
+<table>
+<tr>
+<td><img src="doc/hamtools/main-menu.png" width="320"><br><b>Main menu</b> at power-on.</td>
+<td><img src="doc/hamtools/tx-check.png" width="320"><br><b>Transmitter check</b>: carrier, harmonics in dBc, worst spur.</td>
+</tr>
+<tr>
+<td><img src="doc/hamtools/find-signal.png" width="320"><br><b>Find signal</b> over the whole LOW input.</td>
+<td><img src="doc/hamtools/generator.png" width="320"><br><b>Generator</b> on the LOW output.</td>
+</tr>
+<tr>
+<td><img src="doc/hamtools/band-spectrum.png" width="320"><br><b>Band spectrum</b>: pick a band, then OPEN.</td>
+<td></td>
+</tr>
+</table>
+
 ## What it does
 
 At power-on the instrument shows the **MAIN MENU**:

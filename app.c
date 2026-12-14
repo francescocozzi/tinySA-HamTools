@@ -209,6 +209,13 @@ static void fmt_mhz(char *buf, int len, freq_t f)
   plot_printf(buf, len, "%d.%06d", (int)(f / 1000000), (int)(f % 1000000));
 }
 
+// MHz without trailing zeros, to 100 Hz: 14.35, 5.3515, 0.1
+static void fmt_mhz_short(char *buf, int len, freq_t f)
+{
+  int n = plot_printf(buf, len, "%d.%04d", (int)(f / 1000000), (int)(f % 1000000 / 100));
+  while (n > 0 && buf[n - 1] == '0' && buf[n - 2] != '.') buf[--n] = 0;
+}
+
 static void tx_draw_bar(void)
 {
   char r[24];
@@ -262,7 +269,10 @@ static void tx_draw(void)
   if (IS_FIND) {
     const app_band_t *b = &app_bands[app_band];
     app_colors(LCD_GRID_COLOR, LCD_BG_COLOR);
-    lcd_printf(8, y + 76, T_FIND_RANGE, b->name, (int)(b->lo / 1000), (int)(b->hi / 1000));
+    char lo[12], hi[12];
+    fmt_mhz_short(lo, sizeof lo, b->lo);
+    fmt_mhz_short(hi, sizeof hi, b->hi);
+    lcd_printf(8, y + 76, T_FIND_RANGE, b->name, lo, hi);
     lcd_printf(8, y + 98, T_FIND_HELP);
     return;
   }
@@ -448,7 +458,8 @@ static void gen_draw(void)
   app_colors(gen_field == 1 ? LCD_TRACE_1_COLOR : LCD_FG_COLOR, LCD_BG_COLOR);
   ili9341_drawstring_size(f, 8, y + 36, 2, LCD_WIDTH);
   app_colors(LCD_GRID_COLOR, LCD_BG_COLOR);
-  if (gen_field == 0) plot_printf(f, sizeof f, "%d kHz", (int)(gen_steps[gen_step] / 1000));
+  if (gen_field == 0) plot_printf(f, sizeof f, gen_step >= 3 ? "%d MHz" : "%d kHz",
+                                  (int)(gen_steps[gen_step] / (gen_step >= 3 ? 1000000 : 1000)));
   else                plot_printf(f, sizeof f, "%d dB", gen_step ? 10 : 1);
   lcd_printf(8, y + 80, T_GEN_STEP, gen_field == 0 ? T_GEN_FREQ : T_GEN_LEVEL, f);
   lcd_printf(8, y + 102, T_GEN_RANGE, (int)level_min(), (int)level_max());
@@ -503,18 +514,20 @@ static void gen_key(int k)
 // ---- band spectrum: pick a band, then the classic spectrum on it ----------------------
 static void band_draw(void)
 {
-  char f[32];
+  char f[32], lo[12], hi[12];
   const app_band_t *b = &app_bands[app_band];
   app_box(0, BAR_H, LCD_WIDTH, KEY_Y - BAR_H, LCD_BG_COLOR);
   app_colors(LCD_TRACE_1_COLOR, LCD_BG_COLOR);
   ili9341_drawstring_size(b->name, 8, BAR_H + 12, 3, LCD_WIDTH);
-  plot_printf(f, sizeof f, "%d - %d kHz", (int)(b->lo / 1000), (int)(b->hi / 1000));
+  fmt_mhz_short(lo, sizeof lo, b->lo);
+  fmt_mhz_short(hi, sizeof hi, b->hi);
+  plot_printf(f, sizeof f, "%s - %s MHz", lo, hi);
   app_colors(LCD_FG_COLOR, LCD_BG_COLOR);
-  ili9341_drawstring_10x14(f, 8, BAR_H + 56);
+  ili9341_drawstring_10x14(f, 8, BAR_H + 62);
   app_colors(LCD_GRID_COLOR, LCD_BG_COLOR);
-  lcd_printf(8, BAR_H + 80, b->hi > LOW_MAX ? T_BAND_HIGH : T_BAND_LOW);
-  lcd_printf(8, BAR_H + 102, T_BAND_HELP1);
-  lcd_printf(8, BAR_H + 116, T_BAND_HELP2);
+  lcd_printf(8, BAR_H + 86, b->hi > LOW_MAX ? T_BAND_HIGH : T_BAND_LOW);
+  lcd_printf(8, BAR_H + 108, T_BAND_HELP1);
+  lcd_printf(8, BAR_H + 122, T_BAND_HELP2);
 }
 
 static void band_open(void)

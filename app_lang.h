@@ -36,7 +36,7 @@
 #define T_NO_SIGNAL_HELP1   "Nothing above %d dBm at the input in the band."
 #define T_NO_SIGNAL_HELP2   "Antenna or cable on LOW (HIGH above 350 MHz)."
 #define T_FIND_HELP         "Jog: band. ATT: attenuator. Push: menu."
-#define T_FIND_RANGE        "%s: %d - %d kHz"
+#define T_FIND_RANGE        "%s: %s - %s MHz"
 #define T_KEY_BAND_DOWN     "< BAND"
 #define T_KEY_BAND_UP       "BAND >"
 #define T_KEY_ATT           "ATT"
