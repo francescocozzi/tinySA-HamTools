@@ -150,6 +150,9 @@ static void menu_select(int i)
 void app_open_menu(void)
 {
   ui_mode = UI_APP;
+  // the attenuator of the transmitter check is an external gain: it must not
+  // stay on the classic screen
+  if (app_page == APP_TX || app_page == APP_FIND) set_external_gain(0);
   app_page = APP_MENU;
   if (setting.mode == M_GENLOW) set_mode(M_LOW);    // the generator stops here
   menu_draw();
@@ -202,6 +205,22 @@ static int tx_peak(void)
     if (best < 0 || actual_t[i] > actual_t[best]) best = i;
   }
   return best < 0 ? 0 : best;
+}
+
+// Centre of the carrier: the middle between the two sides of the filter, 10 dB
+// below the top. The top is flat over about 2 kHz, so the highest point
+// wanders; the sides are steep and give the centre to a few Hz.
+static freq_t tx_center_freq(int p)
+{
+  float t = actual_t[p] - 10.f;
+  int a = p, b = p;
+  while (a > 0 && actual_t[a] > t) a--;
+  while (b < sweep_points - 1 && actual_t[b] > t) b++;
+  if (actual_t[a] > t || actual_t[b] > t) return getFrequency(p);
+  float fa = a + (t - actual_t[a]) / (actual_t[a + 1] - actual_t[a]);
+  float fb = (b - 1) + (actual_t[b - 1] - t) / (actual_t[b - 1] - actual_t[b]);
+  float step = (float)(getFrequency(1) - getFrequency(0));
+  return getFrequency(0) + (freq_t)((fa + fb) * 0.5f * step + 0.5f);
 }
 
 static void fmt_mhz(char *buf, int len, freq_t f)
@@ -417,7 +436,7 @@ static void tx_sweep_done(void)
     tx_center(pf, 20000);               // about 70 Hz a point, for the frequency
     return;
   case ST_ZOOM3:
-    tx_freq = pf;
+    tx_freq = tx_center_freq(p);
     tx_have = true;
     tx_harm = 2;
     break;
