@@ -155,7 +155,7 @@ async function sha256(b) { return [...new Uint8Array(await crypto.subtle.digest(
 
 const FW = { bin: null, name: '', sha: '', manifest: null, busy: false };
 tool({
-  id: 'fw-update', cat: 'dev', experimental: true,
+  id: 'fw-update', cat: 'dev',
   title: { en: 'Firmware update', it: 'Aggiornamento firmware' },
   summary: { en: 'Write the tinySA HamTools firmware (or another .bin for the tinySA basic) from the browser, with the DFU bootloader of the instrument. A backup of the whole flash can be saved first.',
              it: 'Scrivi il firmware tinySA HamTools (o un altro .bin per il tinySA basic) dal browser, con il bootloader DFU dello strumento. Prima si può salvare un backup di tutta la flash.' },
