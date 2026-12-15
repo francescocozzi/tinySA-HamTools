@@ -56,7 +56,12 @@ Open https://francescocozzi.github.io/tinySA-HamTools/ in Chrome, Edge or Opera 
 
 Every measuring tool has the same guide: what you need, a connection drawing, safety checks, steps to tick, how to read the result and the limits of the measurement.
 
-- **Transmitters**: transmitter report (carrier, power, harmonics up to 960 MHz, strongest spur; print or CSV).
+- **Transmitters**: every tool shows the level expected at the tinySA input from the power and the attenuation you write, and refuses to measure above +10 dBm.
+  - transmitter report (carrier, power, harmonics up to 960 MHz, strongest spur; print or CSV), with a reference to compare before and after a change;
+  - frequency drift over 1-30 minutes, in Hz and ppm;
+  - channel power, occupied bandwidth (99 %) and adjacent channel power, for FM and wide modes;
+  - spurious emissions mask from 1 to 960 MHz against your limit line in dBc;
+  - power ramp: power and harmonics at each power setting, to see compression.
 - **Signals and spectrum**: spectrum with amateur band presets, max hold, marker, CSV and PNG.
 - **Signal generator**: CW on the LOW output; a badge in the header shows while it is on.
 - **Calculators** (no tinySA needed): signal levels (dBm, W, V, µV, dBµV, S units), attenuator for a transmitter, π and T pads with E24 values, SWR and return loss, coax loss, antenna and stub lengths, harmonics of a frequency.

@@ -87,10 +87,17 @@ const dev = {
     const v = await this.cmd('version');
     this.version = v.trim().split(/\r?\n/)[0];
     input = '';
+    // The page adds the external attenuator itself: an external gain left set
+    // on the tinySA (its transmitter check uses one) would count it twice.
+    // Set it to 0 and put the old value back on disconnect.
+    this.extGain = 0;
+    const g = (await this.cmd('ext_gain')).trim().split(/\r?\n/).pop();
+    if (isFinite(+g) && +g !== 0) { this.extGain = +g; await this.cmd('ext_gain 0'); }
   },
   async close() {
     this.closing = this.userClose = true;
     try { await this.cmdNow('resume'); } catch (e) {}   // the scan command leaves the sweep paused
+    if (this.extGain) { try { await this.cmdNow(`ext_gain ${this.extGain}`); } catch (e) {} this.extGain = 0; }
     try { await this.reader.cancel(); } catch (e) {}
     await sleep(50);
     try { this.writer.releaseLock(); await this.port.close(); } catch (e) {}
@@ -384,3 +391,128 @@ const Gen = {
     try { await dev.cmd('output off'); await dev.cmd('mode low input'); input = 'low'; } finally { this.on = false; App.genBadge(); }
   },
 };
+
+// ---------------------------------------------------------------- shared measuring helpers
+// Peak of a sweep, refined between points with a parabola on the dB values.
+function interpPeak(d) {
+  const i = peak(d);
+  if (i <= 0 || i >= d.f.length - 1) return { f: d.f[i], l: d.l[i], i };
+  const a = d.l[i - 1], b = d.l[i], c = d.l[i + 1], den = a - 2 * b + c;
+  const p = den < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / den)) : 0;
+  return { f: d.f[i] + p * (d.f[i + 1] - d.f[i]), l: b - 0.25 * (a - c) * p, i };
+}
+// Centre of a carrier: the middle between the two sides of the filter, 10 dB
+// below the top. The top of the filter is flat over about 2 kHz, so the
+// highest point wanders; the sides are steep and give the centre to a few Hz.
+function centerOf(d, dB = 10) {
+  const i = peak(d), t = d.l[i] - dB;
+  let a = i, b = i;
+  while (a > 0 && d.l[a] > t) a--;
+  while (b < d.l.length - 1 && d.l[b] > t) b++;
+  if (d.l[a] > t || d.l[b] > t) return interpPeak(d);        // a side is outside the sweep
+  const fa = d.f[a] + (t - d.l[a]) / (d.l[a + 1] - d.l[a]) * (d.f[a + 1] - d.f[a]);
+  const fb = d.f[b - 1] + (d.l[b - 1] - t) / (d.l[b - 1] - d.l[b]) * (d.f[b] - d.f[b - 1]);
+  return { f: (fa + fb) / 2, l: d.l[i], i };
+}
+// Strongest carrier on the LOW input (1-350 MHz), refined in three steps.
+// Returns null when nothing is above minDbm at the input.
+async function findCarrier(say = () => {}, minDbm = -70) {
+  await dev.cmd('rbw auto');
+  say(L({ en: 'Searching the carrier...', it: 'Ricerca della portante...' }));
+  const wide = await scan(1e6, 350e6, 290);
+  const p = peak(wide, 3e6);
+  if (wide.l[p] < minDbm) return null;
+  return { ...(await refineCarrier(wide.f[p])), wide };
+}
+// Level from a 200 kHz sweep (the RBW holds the whole carrier),
+// frequency from a 20 kHz sweep with a 3 kHz RBW.
+async function refineCarrier(f) {
+  let z = await scan(f - 2e6, f + 2e6, 290); f = z.f[peak(z)];
+  z = await scan(f - 1e5, f + 1e5, 290); const pk = peak(z);
+  const level = z.l[pk]; f = z.f[pk];
+  await dev.cmd('rbw 3');
+  z = await scan(f - 1e4, f + 1e4, 290);
+  await dev.cmd('rbw auto');
+  return { f: centerOf(z).f, level };
+}
+// The RBW the tinySA really uses, in Hz ("rbw" without arguments prints it).
+async function actualRbw() {
+  const o = await dev.cmd('rbw');
+  const m = /([\d.]+)\s*([kM]?)Hz/.exec(o);
+  return m ? +m[1] * ({ k: 1e3, M: 1e6 }[m[2]] || 1) : null;
+}
+// Leave the tinySA as we found it: auto RBW, LOW input, sweep running.
+async function restore() {
+  try { await dev.cmd('rbw auto'); await setInput(0); await dev.cmd('resume'); } catch (e) {}
+}
+const dbmToW = dbm => 10 ** ((dbm - 30) / 10);
+const fmtW = w => w >= 1 ? `${w.toFixed(w >= 10 ? 0 : 1)} W` : w >= 1e-3 ? `${(w * 1e3).toFixed(1)} mW` : `${(w * 1e6).toFixed(1)} µW`;
+
+// A simple line chart on a canvas.
+// o = { series: [{ x: [], y: [], color }], xmin, xmax, ymin, ymax, xfmt, yfmt,
+//       xlabel, ylabel, hlines: [{ y, color, label }], marks: [{ x, y, label, color }], band: [x0, x1] }
+function drawChart(c, o) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth * dpr, H = c.clientHeight * dpr;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const g = c.getContext('2d');
+  g.fillStyle = '#0b0e11'; g.fillRect(0, 0, W, H);
+  const xs = o.series.flatMap(s => s.x), ys = o.series.flatMap(s => s.y).filter(isFinite);
+  if (!xs.length) return null;
+  let xmin = o.xmin ?? Math.min(...xs), xmax = o.xmax ?? Math.max(...xs);
+  let ymin = o.ymin ?? Math.min(...ys), ymax = o.ymax ?? Math.max(...ys);
+  if (xmax === xmin) xmax = xmin + 1;
+  if (ymax - ymin < 1e-9) { ymin -= 1; ymax += 1; }
+  const x0 = 64 * dpr, x1 = W - 14 * dpr, y0 = 14 * dpr, y1 = H - 34 * dpr;
+  const X = v => x0 + (x1 - x0) * (v - xmin) / (xmax - xmin);
+  const Y = v => y0 + (y1 - y0) * (ymax - v) / (ymax - ymin);
+  g.font = `${12 * dpr}px ui-monospace, Menlo, monospace`;
+  if (o.band) { g.fillStyle = 'rgba(242,199,68,0.08)'; g.fillRect(X(o.band[0]), y0, X(o.band[1]) - X(o.band[0]), y1 - y0); }
+  g.strokeStyle = '#26303a'; g.fillStyle = '#8b97a3'; g.lineWidth = 1;
+  const yf = o.yfmt || (v => v.toFixed(Math.abs(ymax - ymin) < 5 ? 1 : 0));
+  for (let k = 0; k <= 5; k++) {
+    const v = ymin + (ymax - ymin) * k / 5;
+    g.beginPath(); g.moveTo(x0, Y(v)); g.lineTo(x1, Y(v)); g.stroke();
+    const s = yf(v); g.fillText(s, x0 - 6 * dpr - g.measureText(s).width, Y(v) + 4 * dpr);
+  }
+  const xf = o.xfmt || (v => v.toFixed(0));
+  const ticks = o.xticks || [0, 1, 2, 3, 4, 5, 6].map(k => xmin + (xmax - xmin) * k / 6);
+  for (const v of ticks) {
+    const x = X(v);
+    g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+    const s = xf(v), w = g.measureText(s).width;
+    g.fillText(s, Math.max(0, Math.min(W - w, x - w / 2)), y1 + 16 * dpr);
+  }
+  if (o.xlabel) { const w = g.measureText(o.xlabel).width; g.fillText(o.xlabel, (x0 + x1 - w) / 2, H - 4 * dpr); }
+  if (o.ylabel) g.fillText(o.ylabel, 4 * dpr, y0 - 2 * dpr > 10 * dpr ? y0 - 2 * dpr : 11 * dpr);
+  for (const h of o.hlines || []) {
+    g.strokeStyle = h.color || '#ef5d5d'; g.setLineDash([6 * dpr, 4 * dpr]); g.lineWidth = 1.5 * dpr;
+    g.beginPath(); g.moveTo(x0, Y(h.y)); g.lineTo(x1, Y(h.y)); g.stroke(); g.setLineDash([]);
+    if (h.label) { g.fillStyle = h.color || '#ef5d5d'; g.fillText(h.label, x1 - g.measureText(h.label).width - 4 * dpr, Y(h.y) - 4 * dpr); }
+  }
+  for (const s of o.series) {
+    g.strokeStyle = s.color || '#f2c744'; g.lineWidth = (s.width || 1.5) * dpr; g.beginPath();
+    let first = true;
+    s.x.forEach((v, i) => { if (!isFinite(s.y[i])) return; first ? g.moveTo(X(v), Y(s.y[i])) : g.lineTo(X(v), Y(s.y[i])); first = false; });
+    g.stroke();
+    if (s.dots) { g.fillStyle = s.color || '#f2c744'; s.x.forEach((v, i) => { g.beginPath(); g.arc(X(v), Y(s.y[i]), 3 * dpr, 0, 7); g.fill(); }); }
+  }
+  for (const m of o.marks || []) {
+    g.fillStyle = m.color || '#ffffff';
+    g.beginPath(); g.moveTo(X(m.x), Y(m.y) - 4 * dpr); g.lineTo(X(m.x) - 5 * dpr, Y(m.y) - 12 * dpr); g.lineTo(X(m.x) + 5 * dpr, Y(m.y) - 12 * dpr); g.fill();
+    if (m.label) g.fillText(m.label, Math.min(X(m.x) + 6 * dpr, x1 - g.measureText(m.label).width), Y(m.y) - 14 * dpr);
+  }
+  return { X, Y, x0, x1, y0, y1, xmin, xmax };
+}
+// Same safety box for every tool that receives a transmitter: the power the
+// operator expects and the attenuation in use give the level at the input.
+function attCheck(pW, att) {
+  if (!(pW > 0)) return '';
+  const inDbm = 10 * Math.log10(pW * 1000) - att;
+  const cls = inDbm > 0 ? 'bad' : inDbm > -10 ? 'warn' : 'good';
+  const msg = inDbm > 10 ? { en: 'DANGER: above the +10 dBm limit of the tinySA. Do not transmit: add attenuation.', it: 'PERICOLO: oltre il limite di +10 dBm del tinySA. Non trasmettere: aggiungi attenuazione.' }
+    : inDbm > 0 ? { en: 'Too much: add at least 10 dB of attenuation before transmitting.', it: 'Troppo: aggiungi almeno 10 dB di attenuazione prima di trasmettere.' }
+    : inDbm > -10 ? { en: 'Safe for the tinySA, but above -10 dBm it may add harmonics of its own.', it: 'Sicuro per il tinySA, ma sopra -10 dBm può aggiungere armoniche sue.' }
+    : { en: 'Good level for measuring.', it: 'Livello buono per misurare.' };
+  return `<span class="${cls}">${L({ en: 'Expected at the tinySA input', it: 'Atteso all\'ingresso del tinySA' })}: ${inDbm.toFixed(1)} dBm. ${L(msg)}</span>`;
+}
