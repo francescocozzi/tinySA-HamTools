@@ -1,0 +1,17 @@
+{
+  "version": "v0.1.1",
+  "files": [
+    {
+      "lang": "English",
+      "file": "tinySA-HamTools-v0.1.1-en.bin",
+      "size": 118516,
+      "sha256": "09ce6da8a86993adc3acd69884a204a84efb19e40e2057c7140c323b3de4404c"
+    },
+    {
+      "lang": "Italiano",
+      "file": "tinySA-HamTools-v0.1.1-it.bin",
+      "size": 118596,
+      "sha256": "01b358e709d07e54607d2347050fc740d67fd6a8538981d6759ca7b4a2d62cbc"
+    }
+  ]
+}
