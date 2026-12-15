@@ -448,6 +448,15 @@ async function restore() {
 const dbmToW = dbm => 10 ** ((dbm - 30) / 10);
 const fmtW = w => w >= 1 ? `${w.toFixed(w >= 10 ? 0 : 1)} W` : w >= 1e-3 ? `${(w * 1e3).toFixed(1)} mW` : `${(w * 1e6).toFixed(1)} µW`;
 
+// Round tick values (1, 2, 5 x 10^n) between lo and hi, about n of them.
+function niceTicks(lo, hi, n = 6) {
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw * 0.7);
+  const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toPrecision(12));
+  return { ticks: out, step };
+}
+const tickFmt = step => v => v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
 // A simple line chart on a canvas.
 // o = { series: [{ x: [], y: [], color }], xmin, xmax, ymin, ymax, xfmt, yfmt,
 //       xlabel, ylabel, hlines: [{ y, color, label }], marks: [{ x, y, label, color }], band: [x0, x1] }
@@ -469,14 +478,14 @@ function drawChart(c, o) {
   g.font = `${12 * dpr}px ui-monospace, Menlo, monospace`;
   if (o.band) { g.fillStyle = 'rgba(242,199,68,0.08)'; g.fillRect(X(o.band[0]), y0, X(o.band[1]) - X(o.band[0]), y1 - y0); }
   g.strokeStyle = '#26303a'; g.fillStyle = '#8b97a3'; g.lineWidth = 1;
-  const yf = o.yfmt || (v => v.toFixed(Math.abs(ymax - ymin) < 5 ? 1 : 0));
-  for (let k = 0; k <= 5; k++) {
-    const v = ymin + (ymax - ymin) * k / 5;
+  const yt = niceTicks(ymin, ymax, 5), yf = o.yfmt || tickFmt(yt.step);
+  for (const v of yt.ticks) {
     g.beginPath(); g.moveTo(x0, Y(v)); g.lineTo(x1, Y(v)); g.stroke();
     const s = yf(v); g.fillText(s, x0 - 6 * dpr - g.measureText(s).width, Y(v) + 4 * dpr);
   }
-  const xf = o.xfmt || (v => v.toFixed(0));
-  const ticks = o.xticks || [0, 1, 2, 3, 4, 5, 6].map(k => xmin + (xmax - xmin) * k / 6);
+  const xt = niceTicks(xmin, xmax, 6);
+  const xf = o.xfmt || tickFmt(xt.step);
+  const ticks = o.xticks || xt.ticks;
   for (const v of ticks) {
     const x = X(v);
     g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();

@@ -288,7 +288,7 @@ tool({
     if (DR.t.length) $('dr-out').innerHTML = this.stats().map(([k, v]) => `<div><div class="hint">${k}</div><div class="big" style="font-size:20px">${v}</div></div>`).join('');
     const d = DR.f.map(v => v - DR.f[0]);
     drawChart($('dr-chart'), { series: [{ x: DR.t.map(s => s / 60), y: d, color: '#f2c744', dots: DR.t.length < 60 }],
-      xmin: 0, xmax: Math.max(DR.minutes, ...DR.t.map(s => s / 60)), xfmt: v => v.toFixed(1), xlabel: 'min', ylabel: 'Δ Hz',
+      xmin: 0, xmax: Math.max(DR.minutes, ...DR.t.map(s => s / 60)), xlabel: 'min', ylabel: 'Δ Hz',
       ymin: Math.min(-50, ...d) - 10, ymax: Math.max(50, ...d) + 10 });
   },
   csv() { return 'time_s,frequency_hz,offset_hz,level_dbm\n' + DR.t.map((t, i) => `${t.toFixed(1)},${DR.f[i].toFixed(0)},${(DR.f[i] - DR.f[0]).toFixed(0)},${(DR.l[i] + TXS.att).toFixed(2)}`).join('\n') + '\n'; },
@@ -390,7 +390,7 @@ tool({
     $('ch-out').innerHTML = `<div class="row" style="gap:28px">${this.stats().map(([k, v]) => `<div><div class="hint">${k}</div><div class="big" style="font-size:20px">${v}</div></div>`).join('')}</div>`;
     const y = r.lin.map(v => 10 * Math.log10(v) + r.att), xk = r.d.f.map(f => (f - r.f) / 1e3);
     drawChart($('ch-chart'), { series: [{ x: xk, y, color: '#f2c744' }], band: [-r.bw / 2e3, r.bw / 2e3],
-      xfmt: v => v.toFixed(1), xlabel: L({ en: 'kHz from the carrier', it: 'kHz dalla portante' }), ylabel: 'dBm',
+      xlabel: L({ en: 'kHz from the carrier', it: 'kHz dalla portante' }), ylabel: 'dBm',
       ymax: Math.ceil((Math.max(...y) + 5) / 10) * 10, ymin: Math.ceil((Math.max(...y) + 5) / 10) * 10 - 80,
       marks: [{ x: (r.o0 - r.f) / 1e3, y: y[r.d.f.indexOf(r.o0)], label: '0.5%', color: '#45c48a' }, { x: (r.o1 - r.f) / 1e3, y: y[r.d.f.indexOf(r.o1)], label: '99.5%', color: '#45c48a' }] });
   },
@@ -502,7 +502,7 @@ tool({
     r.seg.forEach((d, i) => drawChart($(`mk-c${i}`), {
       series: [{ x: d.f.map(f => f / 1e6), y: d.l.map(v => v - r.level), color: '#f2c744' }],
       hlines: [{ y: TXS.limit, color: '#ef5d5d', label: `${TXS.limit} dBc` }],
-      ymax: 5, ymin: -90, xfmt: v => v.toFixed(i ? 0 : 1), xlabel: 'MHz', ylabel: 'dBc',
+      ymax: 5, ymin: -90, xlabel: 'MHz', ylabel: 'dBc',
       band: r.f >= d.f[0] && r.f <= d.f[d.f.length - 1] ? [(r.f - MK.guard * 1e3) / 1e6, (r.f + MK.guard * 1e3) / 1e6] : null,
       marks: h.filter(e => e.f >= d.f[0] && e.f <= d.f[d.f.length - 1]).slice(0, 5).map(e => ({ x: e.f / 1e6, y: e.dbc, color: '#ef5d5d' })) }));
   },
