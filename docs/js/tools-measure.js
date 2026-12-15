@@ -1,4 +1,4 @@
-// Tools that measure with the tinySA: spectrum, generator,
+// Tools that measure with the tinySA: spectrum,
 // screen and console.
 'use strict';
 
@@ -170,61 +170,6 @@ tool({
     const lab = SP.marker >= 0 ? L(SP.txt.marker) : L(SP.txt.peak);
     $('sp-readout').textContent = `${lab}: ${fmtMHz(d.f[m])} MHz  ${d.l[m].toFixed(1)} dBm` +
       (SP.marker >= 0 ? `     ${L(SP.txt.peak)}: ${fmtMHz(d.f[p])} MHz  ${d.l[p].toFixed(1)} dBm` : '');
-  },
-});
-
-// ================================================================ generator
-tool({
-  id: 'generator', cat: 'gen',
-  title: { en: 'Signal generator', it: 'Generatore di segnale' },
-  summary: { en: 'A CW signal on the LOW output: to check a receiver, align a filter or feed a test signal.',
-             it: 'Un segnale CW sull\'uscita LOW: per provare un ricevitore, tarare un filtro o iniettare un segnale di prova.' },
-  needs: [
-    { en: 'A coaxial cable from the LOW output to the device under test.', it: 'Un cavo coassiale dall\'uscita LOW al dispositivo in prova.' },
-    { en: 'For receivers, fixed attenuators to go below -76 dBm (see the Signal levels calculator).', it: 'Per i ricevitori, attenuatori fissi per scendere sotto -76 dBm (vedi il calcolatore Livelli di segnale).' },
-  ],
-  diagram: [
-    { t: { en: 'tinySA LOW output', it: 'tinySA uscita LOW' }, k: 'sa', n: { en: '-76 to -6 dBm', it: 'da -76 a -6 dBm' } },
-    { t: { en: 'Attenuator (if needed)', it: 'Attenuatore (se serve)' }, k: 'att' },
-    { t: { en: 'Receiver or device under test', it: 'Ricevitore o dispositivo in prova' }, k: 'dut' },
-  ],
-  safety: [
-    { en: 'Never transmit into the tinySA output: switch the radio to receive only, or use a T/R protection.', it: 'Non trasmettere mai nell\'uscita del tinySA: tieni la radio solo in ricezione, o usa una protezione T/R.' },
-  ],
-  steps: [
-    { en: 'Connect the LOW output to the device as in the drawing.', it: 'Collega l\'uscita LOW al dispositivo come nel disegno.' },
-    { en: 'Write frequency and level, then press Output on. Change them and press again to update.', it: 'Scrivi frequenza e livello, poi premi Uscita accesa. Cambiali e ripremi per aggiornare.' },
-    { en: 'Press Output off when done: the output also stays on while you use other pages (see the badge at the top).', it: 'Premi Uscita spenta alla fine: l\'uscita resta accesa anche nelle altre pagine (vedi il segnale in alto).' },
-  ],
-  reading: [
-    { en: 'The level is at the LOW output into 50 Ω. Subtract your attenuators to know what reaches the device.', it: 'Il livello è all\'uscita LOW su 50 Ω. Togli gli attenuatori per sapere cosa arriva al dispositivo.' },
-  ],
-  limits: [
-    { en: 'The signal is not filtered: harmonics are present. Use a low-pass filter if they matter.', it: 'Il segnale non è filtrato: ci sono armoniche. Usa un filtro passa-basso se contano.' },
-    { en: 'Level accuracy about ±2 dB; frequency as exact as the reference of the tinySA.', it: 'Precisione di livello circa ±2 dB; frequenza precisa quanto il riferimento del tinySA.' },
-  ],
-  txt: {
-    freq: { en: 'Frequency (MHz)', it: 'Frequenza (MHz)' }, level: { en: 'Level (dBm)', it: 'Livello (dBm)' },
-    on: { en: 'Output on', it: 'Uscita accesa' }, off: { en: 'Output off', it: 'Uscita spenta' },
-  },
-  render(body) {
-    const x = this.txt;
-    body.innerHTML = `<div class="card"><div class="row">
-      <label><span>${L(x.freq)}</span><input type="number" id="gen-freq" value="${Gen.f / 1e6}" step="any" min="0.1" max="350"></label>
-      <label><span>${L(x.level)}</span><input type="number" id="gen-level" value="${Gen.level}" step="1" min="-76" max="-6"></label>
-      <button class="b primary" id="gen-on">${L(x.on)}</button><button class="b" id="gen-off">${L(x.off)}</button></div>
-      <div class="big" id="gen-state">&nbsp;</div></div>`;
-    const state = () => $('gen-state').innerHTML = Gen.on
-      ? `<span class="good">${L(x.on)}</span>: ${fmtMHz(Gen.f)} MHz, ${Gen.level} dBm` : `<span class="hint">${L(x.off)}</span>`;
-    state();
-    $('gen-on').onclick = async () => {
-      try {
-        const f = Math.max(0.1, Math.min(350, +$('gen-freq').value)) * 1e6;
-        const l = Math.max(-76, Math.min(-6, Math.round(+$('gen-level').value)));
-        await Gen.set(f, l); state();
-      } catch (e) { $('gen-state').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
-    };
-    $('gen-off').onclick = async () => { try { await Gen.off(); state(); } catch (e) { $('gen-state').innerHTML = `<span class="bad">${esc(e.message)}</span>`; } };
   },
 });
 

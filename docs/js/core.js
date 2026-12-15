@@ -285,13 +285,15 @@ const CATS = [
   { id: 'tx', t: { en: 'Transmitters', it: 'Trasmettitori' } },
   { id: 'rx', t: { en: 'Signals and spectrum', it: 'Segnali e spettro' } },
   { id: 'gen', t: { en: 'Signal generator', it: 'Generatore' } },
+  { id: 'acc', t: { en: 'With a noise source', it: 'Con il generatore di rumore' } },
   { id: 'calc', t: { en: 'Calculators', it: 'Calcolatori' } },
   { id: 'dev', t: { en: 'Instrument', it: 'Strumento' } },
   { id: 'log', t: { en: 'Log', it: 'Registro' } },
 ];
 function tool(def) {
-  // summary is the description text; a method with that name would replace it
-  if (typeof def.summary === 'function') throw new Error(`tool ${def.id}: summary must be text, not a method`);
+  // the guide fields are data; a method with one of these names would replace it
+  for (const k of ['title', 'summary', 'needs', 'diagram', 'safety', 'steps', 'reading', 'limits'])
+    if (typeof def[k] === 'function') throw new Error(`tool ${def.id}: ${k} must be data, not a method`);
   Tools.push(def);
 }
 
