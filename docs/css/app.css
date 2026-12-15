@@ -53,6 +53,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .warn { color: var(--warn); } .bad { color: var(--bad); } .good { color: var(--good); }
 canvas.chart.small { height: 240px; margin-top: 10px; }
 canvas.chart { width: 100%; height: 420px; display: block; background: #0b0e11; border-radius: 6px; cursor: crosshair; }
+canvas.waterfall { width: 100%; height: 300px; display: block; margin-top: 10px; background: #0b0e11; border-radius: 6px; image-rendering: pixelated; }
+.huge { font-family: var(--mono); font-size: 64px; font-weight: 700; line-height: 1.1; }
+.meter { position: relative; height: 22px; background: #0b0e11; border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; overflow: hidden; }
+.meter > #fs-bar { height: 100%; width: 0; background: var(--good); transition: width .15s; }
+.meter > #fs-bar.warn { background: var(--warn); } .meter > #fs-bar.bad { background: var(--bad); }
+.meter > #fs-pkbar { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; left: 0; }
+@media (prefers-reduced-motion: reduce) { .meter > #fs-bar { transition: none; } }
 .readout { font-family: var(--mono); font-size: 14px; margin-top: 8px; min-height: 1.5em; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }

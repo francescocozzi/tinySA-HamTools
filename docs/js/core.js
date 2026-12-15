@@ -289,7 +289,11 @@ const CATS = [
   { id: 'dev', t: { en: 'Instrument', it: 'Strumento' } },
   { id: 'log', t: { en: 'Log', it: 'Registro' } },
 ];
-function tool(def) { Tools.push(def); }
+function tool(def) {
+  // summary is the description text; a method with that name would replace it
+  if (typeof def.summary === 'function') throw new Error(`tool ${def.id}: summary must be text, not a method`);
+  Tools.push(def);
+}
 
 function renderGuide(tl) {
   const list = (a, tag = 'ul') => a && a.length ? `<${tag}>${a.map(x => `<li>${L(x)}</li>`).join('')}</${tag}>` : '';

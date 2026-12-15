@@ -62,7 +62,7 @@ Every measuring tool has the same guide: what you need, a connection drawing, sa
   - channel power, occupied bandwidth (99 %) and adjacent channel power, for FM and wide modes;
   - spurious emissions mask from 1 to 960 MHz against your limit line in dBc;
   - power ramp: power and harmonics at each power setting, to see compression.
-- **Signals and spectrum**: spectrum with amateur band presets, max hold, marker, CSV and PNG.
+- **Signals and spectrum**: spectrum with amateur band presets, max hold, marker, CSV and PNG; band monitor with a waterfall and a table of the signals seen (level, presence, last seen); local noise (QRM) survey band by band in three steps (50 Ω load, antenna with everything off, antenna with a suspect device on); field strength and fox hunting with a level bar, peak, a tone that follows the signal and dBµV/m from the antenna factor.
 - **Signal generator**: CW on the LOW output; a badge in the header shows while it is on.
 - **Calculators** (no tinySA needed): signal levels (dBm, W, V, µV, dBµV, S units), attenuator for a transmitter, π and T pads with E24 values, SWR and return loss, coax loss, antenna and stub lengths, harmonics of a frequency.
 - **Instrument**: screen capture, console with every firmware command.
