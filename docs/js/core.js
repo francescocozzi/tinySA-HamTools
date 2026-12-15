@@ -53,6 +53,9 @@ const T = {
   print: { en: 'Print / PDF', it: 'Stampa / PDF' },
   genOnBadge: { en: 'Generator ON', it: 'Generatore ACCESO' },
   off: { en: 'off', it: 'spegni' },
+  exp: { en: 'experimental', it: 'sperimentale' },
+  expNote: { en: 'Experimental: the controls and the commands to the tinySA are tested, but not yet a real measurement with this tool. Check the results against something you know, and report what you find.',
+             it: 'Sperimentale: comandi e dialogo con il tinySA sono provati, ma non ancora una misura vera con questo strumento. Confronta i risultati con qualcosa che conosci e segnala quello che trovi.' },
 };
 
 // ---------------------------------------------------------------- the instrument
@@ -299,7 +302,8 @@ function tool(def) {
 
 function renderGuide(tl) {
   const list = (a, tag = 'ul') => a && a.length ? `<${tag}>${a.map(x => `<li>${L(x)}</li>`).join('')}</${tag}>` : '';
-  let h = `<h2>${L(tl.title)}</h2><p class="lead">${L(tl.summary)}</p>`;
+  let h = `<h2>${L(tl.title)}${tl.experimental ? ` <span class="exp">${L(T.exp)}</span>` : ''}</h2><p class="lead">${L(tl.summary)}</p>`;
+  if (tl.experimental) h += `<p class="exp-note">${L(T.expNote)}</p>`;
   if (tl.needs || tl.steps) {
     h += `<details class="guide" open><summary>${L(T.before)}</summary><div class="guide-grid">`;
     if (tl.needs) h += `<div><h3>${L(T.youNeed)}</h3>${list(tl.needs)}</div>`;
@@ -339,8 +343,8 @@ const App = {
     for (const c of CATS) {
       const ts = Tools.filter(x => x.cat === c.id);
       if (!ts.length) continue;
-      nav += `<div class="cat">${L(c.t)}</div>` + ts.map(x => `<a href="#${x.id}" data-id="${x.id}">${L(x.title)}</a>`).join('');
-      opts += `<optgroup label="${esc(L(c.t))}">` + ts.map(x => `<option value="${x.id}">${esc(L(x.title))}</option>`).join('') + '</optgroup>';
+      nav += `<div class="cat">${L(c.t)}</div>` + ts.map(x => `<a href="#${x.id}" data-id="${x.id}">${L(x.title)}${x.experimental ? ' <span class="exp">β</span>' : ''}</a>`).join('');
+      opts += `<optgroup label="${esc(L(c.t))}">` + ts.map(x => `<option value="${x.id}">${esc(L(x.title))}${x.experimental ? ' (β)' : ''}</option>`).join('') + '</optgroup>';
     }
     $('nav').innerHTML = nav; $('nav-select').innerHTML = opts;
     this.genBadge();

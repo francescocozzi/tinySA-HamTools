@@ -87,3 +87,7 @@ td.num { font-family: var(--mono); }
   th, td { border-color: #bbb; color: #000; }
   .hint { color: #444; }
 }
+
+/* experimental tools */
+.exp { font-size: 12px; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 0 5px; vertical-align: middle; }
+.exp-note { border-left: 3px solid var(--warn); padding: 4px 12px; color: var(--warn); font-size: 14px; }

@@ -16,7 +16,7 @@ const GTX = {
 
 // ================================================================ generator
 tool({
-  id: 'generator', cat: 'gen',
+  id: 'generator', experimental: true, cat: 'gen',
   title: { en: 'Signal generator', it: 'Generatore di segnale' },
   summary: { en: 'A CW signal on the LOW output, with memories, a slow frequency sweep and level steps: to check a receiver, align a filter or an IF, or feed a test signal.',
              it: 'Un segnale CW sull\'uscita LOW, con memorie, sweep lento in frequenza e gradini di livello: per provare un ricevitore, tarare un filtro o una media frequenza, o iniettare un segnale di prova.' },
@@ -146,7 +146,7 @@ tool({
 // ================================================================ receiver sensitivity
 const RS = { f: 145.5, target: -120, att: 50, rows: [] };
 tool({
-  id: 'gen-sens', cat: 'gen',
+  id: 'gen-sens', experimental: true, cat: 'gen',
   title: { en: 'Receiver sensitivity', it: 'Sensibilità di un ricevitore' },
   summary: { en: 'Feed a receiver a known weak signal through fixed attenuators: the page computes the generator level for the level you want at the receiver, in dBm and µV, and keeps a table of what you hear.',
              it: 'Dai a un ricevitore un segnale debole noto attraverso attenuatori fissi: la pagina calcola il livello del generatore per il livello voluto al ricevitore, in dBm e µV, e tiene una tabella di quello che senti.' },

@@ -150,7 +150,7 @@ const cell = (k, v) => `<div><div class="hint">${k}</div><div class="big" style=
     },
   });
   tool({
-    id: 'acc-filter', cat: 'acc',
+    id: 'acc-filter', experimental: true, cat: 'acc',
     title: { en: 'Filters and duplexers', it: 'Filtri e duplexer' },
     summary: { en: 'The response of a filter, a duplexer or a trap with a noise source: insertion loss, -3 dB and -20 dB bandwidth, rejection at a frequency you choose.',
                it: 'La risposta di un filtro, un duplexer o una trappola con il generatore di rumore: perdita d\'inserzione, banda a -3 e -20 dB, reiezione a una frequenza che scegli.' },
@@ -194,7 +194,7 @@ const cell = (k, v) => `<div><div class="hint">${k}</div><div class="big" style=
       .map(b => [b[0], `${valueAt((b[1] + b[2]) / 2 * 1e6, st.ref.f, st.y).toFixed(2)} dB`]),
   });
   tool({
-    id: 'acc-cable', cat: 'acc',
+    id: 'acc-cable', experimental: true, cat: 'acc',
     title: { en: 'Cable loss', it: 'Perdita di un cavo' },
     summary: { en: 'The loss of a coaxial cable with a noise source, from 1 to 350 MHz (or on the HIGH input up to 960 MHz), with the value for each amateur band.',
                it: 'La perdita di un cavo coassiale con il generatore di rumore, da 1 a 350 MHz (o sull\'ingresso HIGH fino a 960 MHz), con il valore per ogni banda radioamatoriale.' },
@@ -243,7 +243,7 @@ const cell = (k, v) => `<div><div class="hint">${k}</div><div class="big" style=
     summary: st => { const y = st.y, p = y.indexOf(Math.min(...y)); return [[L({ en: 'Lowest SWR', it: 'ROS minimo' }), `${y[p].toFixed(2)} @ ${fmtMHz(st.ref.f[p], 3)} MHz`]]; },
   });
   tool({
-    id: 'acc-swr', cat: 'acc',
+    id: 'acc-swr', experimental: true, cat: 'acc',
     title: { en: 'Antenna SWR (with a bridge)', it: 'ROS d\'antenna (con un ponte)' },
     summary: { en: 'For those who have a reflection bridge or a directional coupler: SWR and return loss of an antenna across a band, with a noise source.',
                it: 'Per chi ha un ponte riflettometrico o un accoppiatore direzionale: ROS e return loss di un\'antenna su tutta una banda, con il generatore di rumore.' },
