@@ -741,7 +741,7 @@ show_version(void)
   ili9341_set_background(LCD_BG_COLOR);
 
   ili9341_clear_screen();
-  uint16_t shift = 0b00000100001;
+  uint16_t shift = 0b00010010001;     // a gap before the HamTools lines and before the version
 // Version text for tinySA3
 #ifdef TINYSA3
   ili9341_drawstring_10x14(info_about[i++], x , y);

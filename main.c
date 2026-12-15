@@ -118,6 +118,8 @@ const char * const info_about[]={
   "2019-2026 Copyright @Erik Kaashoek",
   "2016-2020 Copyright @edy555",
   "SW licensed under GPL. See: https://github.com/erikkaashoek/tinySA",
+  "tinySA HamTools: 2026 Francesco Cozzi IZ7KHR",
+  "https://github.com/francescocozzi/tinySA-HamTools",
   "Version: " VERSION,
   "Build Time: " __DATE__ " - " __TIME__,
   "Kernel: " CH_KERNEL_VERSION,

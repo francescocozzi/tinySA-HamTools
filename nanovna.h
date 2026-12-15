@@ -88,7 +88,7 @@
 #define __QUASI_PEAK__            // Add quasi peak average option
 #define __REMOTE_DESKTOP__        // Add remote desktop option
 //#define __LISTEN__              // removed: room for the simple screens (app.c)
-#define __CHANNEL_POWER__
+//#define __CHANNEL_POWER__       // removed: channel power and ACPR are in the companion page
 #define __LIMITS__
 //#define __CURVE_EDIT__          // removed: room for the simple screens (app.c)
 #ifdef TINYSA3

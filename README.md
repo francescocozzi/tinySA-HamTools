@@ -93,10 +93,12 @@ the radio. The screen shows the level at the tinySA input: yellow above
 - Attenuator, band and generator settings are not kept across power-off.
 - Only the LOW input is used by the transmitter check, so harmonics above
   350 MHz are not measured (shown as "above 350 MHz").
-- Flash is almost full. To make room, two features of the official firmware
-  are disabled: the audio listen mode (`__LISTEN__`) and the editor of the
+- Flash is almost full. To make room, three features of the official firmware
+  are disabled: the audio listen mode (`__LISTEN__`), the editor of the
   level correction tables (`__CURVE_EDIT__`; correction saved before keeps
-  working).
+  working) and the channel power measurement (`__CHANNEL_POWER__`; the
+  companion page measures channel power, occupied bandwidth and adjacent
+  channels).
 
 ## Languages
 
