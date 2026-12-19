@@ -45,6 +45,7 @@ At power-on the instrument shows the **MAIN MENU**:
 | **Find signal** | The strongest signal in an amateur band (IARU Region 1, 160 m to 70 cm) or over the whole LOW or HIGH input, with frequency and level. The HIGH input is used above 350 MHz. |
 | **Generator** | A CW signal on the LOW output, 0.1 to 350 MHz, with frequency and level on the jog and a chosen step. The output stops when you go back to the menu. |
 | **Band spectrum** | Pick a band and the classic spectrum opens on it, with the band limits marked. |
+| **Theme** | Dark (the original colours), Day (white background, for the sun) or Night (red only). Each OPEN moves to the next one. The theme also applies to the classic screens and is saved with the configuration. |
 | **Full instrument** | The classic tinySA screens and menus. **SIMPLE MENU**, the first item of the classic menu, comes back. |
 
 The jog moves and changes values, a push opens or picks; the keys at the
