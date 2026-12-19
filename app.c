@@ -38,6 +38,72 @@ static const app_band_t app_bands[] = {
 #define ROW_Y0     (BAR_H + 6)
 #define ROW_H      30
 
+// ---- themes ----------------------------------------------------------------------
+// The classic tinySA keeps its colours in config.lcd_palette, saved with the
+// rest of the settings: a theme writes a whole palette there. Dark is the
+// stock palette. Day (white, for the sun) and Night (all red) use only
+// white, very dark tones and pure colours: on these TN panels mid and
+// near-white tones change a lot with the viewing angle (seen on the NanoVNA
+// V2 Plus4). The classic menus keep their light grey in Day.
+static const uint16_t app_pal_dark[MAX_PALETTE] = LCD_DEFAULT_PALETTE;
+static const uint16_t app_pal[2][LCD_M_DEFAULT + 1] = {
+  { // day
+    [LCD_BG_COLOR] = RGB565(255,255,255), [LCD_FG_COLOR] = RGB565(0,0,0),
+    [LCD_GRID_COLOR] = RGB565(160,160,160), [LCD_MENU_COLOR] = RGB565(230,230,230),
+    [LCD_MENU_TEXT_COLOR] = RGB565(0,0,0), [LCD_MENU_ACTIVE_COLOR] = RGB565(210,210,210),
+    [LCD_TRACE_1_COLOR] = RGB565(10,10,60), [LCD_TRACE_2_COLOR] = RGB565(0,30,0),
+    [LCD_TRACE_3_COLOR] = RGB565(100,0,0), [LCD_TRACE_4_COLOR] = RGB565(80,0,80),
+    [LCD_NORMAL_BAT_COLOR] = RGB565(0,30,0), [LCD_LOW_BAT_COLOR] = RGB565(255,0,0),
+    [LCD_TRIGGER_COLOR] = RGB565(0,0,255), [LCD_RISE_EDGE_COLOR] = RGB565(255,255,255),
+    [LCD_FALLEN_EDGE_COLOR] = RGB565(100,100,100), [LCD_SWEEP_LINE_COLOR] = RGB565(0,0,255),
+    [LCD_BW_TEXT_COLOR] = RGB565(30,30,30), [LCD_INPUT_TEXT_COLOR] = RGB565(0,0,0),
+    [LCD_INPUT_BG_COLOR] = RGB565(255,255,255), [LCD_BRIGHT_COLOR_BLUE] = RGB565(0,0,255),
+    [LCD_BRIGHT_COLOR_RED] = RGB565(200,0,0), [LCD_BRIGHT_COLOR_GREEN] = RGB565(0,30,0),
+    [LCD_DARK_GREY] = RGB565(140,140,140), [LCD_LIGHT_GREY] = RGB565(60,60,60),
+    [LCD_HAM_COLOR] = RGB565(235,235,235), [LCD_GRID_VALUE_COLOR] = RGB565(30,30,30),
+    [LCD_M_REFERENCE] = RGB565(0,0,0), [LCD_M_DELTA] = RGB565(0,30,0),
+    [LCD_M_NOISE] = RGB565(0,0,200), [LCD_M_DEFAULT] = RGB565(10,10,60),
+  },
+  { // night
+    [LCD_BG_COLOR] = RGB565(0,0,0), [LCD_FG_COLOR] = RGB565(210,0,0),
+    [LCD_GRID_COLOR] = RGB565(120,0,0), [LCD_MENU_COLOR] = RGB565(50,0,0),
+    [LCD_MENU_TEXT_COLOR] = RGB565(255,0,0), [LCD_MENU_ACTIVE_COLOR] = RGB565(110,0,0),
+    [LCD_TRACE_1_COLOR] = RGB565(255,0,0), [LCD_TRACE_2_COLOR] = RGB565(160,0,0),
+    [LCD_TRACE_3_COLOR] = RGB565(200,0,0), [LCD_TRACE_4_COLOR] = RGB565(120,0,0),
+    [LCD_NORMAL_BAT_COLOR] = RGB565(160,0,0), [LCD_LOW_BAT_COLOR] = RGB565(255,0,0),
+    [LCD_TRIGGER_COLOR] = RGB565(120,0,0), [LCD_RISE_EDGE_COLOR] = RGB565(110,0,0),
+    [LCD_FALLEN_EDGE_COLOR] = RGB565(30,0,0), [LCD_SWEEP_LINE_COLOR] = RGB565(160,0,0),
+    [LCD_BW_TEXT_COLOR] = RGB565(160,0,0), [LCD_INPUT_TEXT_COLOR] = RGB565(255,0,0),
+    [LCD_INPUT_BG_COLOR] = RGB565(0,0,0), [LCD_BRIGHT_COLOR_BLUE] = RGB565(120,0,0),
+    [LCD_BRIGHT_COLOR_RED] = RGB565(255,0,0), [LCD_BRIGHT_COLOR_GREEN] = RGB565(255,0,0),
+    [LCD_DARK_GREY] = RGB565(40,0,0), [LCD_LIGHT_GREY] = RGB565(120,0,0),
+    [LCD_HAM_COLOR] = RGB565(30,0,0), [LCD_GRID_VALUE_COLOR] = RGB565(160,0,0),
+    [LCD_M_REFERENCE] = RGB565(255,0,0), [LCD_M_DELTA] = RGB565(200,0,0),
+    [LCD_M_NOISE] = RGB565(160,0,0), [LCD_M_DEFAULT] = RGB565(255,0,0),
+  },
+};
+static const char *const theme_names[3] = { T_THEME_DARK, T_THEME_DAY, T_THEME_NIGHT };
+
+// The theme in use, read back from the palette: 0 dark, 1 day, 2 night.
+static int app_theme(void)
+{
+  for (int t = 0; t < 2; t++)
+    if (config.lcd_palette[LCD_BG_COLOR] == app_pal[t][LCD_BG_COLOR] &&
+        config.lcd_palette[LCD_FG_COLOR] == app_pal[t][LCD_FG_COLOR]) return t + 1;
+  return 0;
+}
+
+static void app_set_theme(int t)
+{
+  memcpy(config.lcd_palette, app_pal_dark, sizeof(config.lcd_palette));
+  if (t) memcpy(config.lcd_palette, app_pal[t - 1], sizeof(app_pal[0]));
+  config_save();
+}
+
+// Top bar and keys: grey in Dark and Night; in Day the page colour with an
+// outline, as a light grey is not light on these panels at every angle.
+#define APP_CHROME  (app_theme() == 1 ? LCD_BG_COLOR : LCD_DARK_GREY)
+
 // ---- drawing helpers ---------------------------------------------------------
 static void app_colors(uint16_t fg, uint16_t bg)
 {
@@ -60,12 +126,14 @@ static int app_text_width(const char *s)       // 7x11 bold font
 
 static void app_bar(const char *title, const char *right)
 {
-  app_box(0, 0, LCD_WIDTH, BAR_H, LCD_DARK_GREY);
-  app_colors(LCD_TRACE_1_COLOR, LCD_DARK_GREY);
+  uint16_t ch = APP_CHROME;
+  app_box(0, 0, LCD_WIDTH, BAR_H, ch);
+  if (ch == LCD_BG_COLOR) app_box(0, BAR_H - 1, LCD_WIDTH, 1, LCD_FG_COLOR);
+  app_colors(LCD_TRACE_1_COLOR, ch);
   lcd_set_font(FONT_NORMAL);
   lcd_printf(4, 4, "%s", title);
   if (right) {
-    app_colors(LCD_FG_COLOR, LCD_DARK_GREY);
+    app_colors(LCD_FG_COLOR, ch);
     lcd_printf(LCD_WIDTH - 4 - app_text_width(right), 4, "%s", right);
   }
 }
@@ -77,8 +145,10 @@ static void app_keys(const char *const *labels, int n)
   for (int i = 0; i < n; i++) {
     app_box(i * w, KEY_Y, w, KEY_H, LCD_BG_COLOR);
     if (!labels[i][0]) continue;
-    app_box(i * w + 2, KEY_Y + 2, w - 4, KEY_H - 2, LCD_DARK_GREY);
-    app_colors(LCD_TRACE_1_COLOR, LCD_DARK_GREY);
+    uint16_t ch = APP_CHROME;
+    if (ch == LCD_BG_COLOR) app_box(i * w + 2, KEY_Y + 2, w - 4, KEY_H - 2, LCD_FG_COLOR);
+    app_box(i * w + 3, KEY_Y + 3, w - 6, KEY_H - 4, ch);
+    app_colors(LCD_TRACE_1_COLOR, ch);
     lcd_printf(i * w + (w - app_text_width(labels[i])) / 2, KEY_Y + 9, "%s", labels[i]);
   }
 }
@@ -89,17 +159,23 @@ static int app_key_at(int x, int y, int n)
 }
 
 // ---- the list menu ----------------------------------------------------------------
-static const char *const menu_items[] = { T_TX_CHECK, T_FIND, T_GENERATOR, T_BAND_SPECTRUM, T_FULL_INSTRUMENT };
+static const char *const menu_items[] = { T_TX_CHECK, T_FIND, T_GENERATOR, T_BAND_SPECTRUM, T_THEME, T_FULL_INSTRUMENT };
+#define MENU_THEME  4
 #define MENU_COUNT  (int)(sizeof(menu_items) / sizeof(menu_items[0]))
 
 static void menu_row(int i)
 {
   int y = ROW_Y0 + i * ROW_H;
-  uint16_t bg = i == app_sel ? LCD_DARK_GREY : LCD_BG_COLOR;
+  uint16_t bg = i == app_sel ? APP_CHROME : LCD_BG_COLOR;
   app_box(0, y, LCD_WIDTH, ROW_H - 2, bg);
   if (i == app_sel) app_box(0, y, 4, ROW_H - 2, LCD_TRACE_1_COLOR);
   app_colors(i == app_sel ? LCD_TRACE_1_COLOR : LCD_FG_COLOR, bg);
   ili9341_drawstring_10x14(menu_items[i], 14, y + 7);
+  if (i == MENU_THEME) {
+    const char *v = theme_names[app_theme()];
+    lcd_set_font(FONT_NORMAL);
+    lcd_printf(LCD_WIDTH - 6 - app_text_width(v), y + 9, "%s", v);
+  }
 }
 
 static void menu_draw(void)
@@ -135,6 +211,7 @@ static void menu_open_item(int i)
   case 1: tx_open(APP_FIND); break;
   case 2: gen_open(); break;
   case 3: band_open(); break;
+  case MENU_THEME: app_set_theme((app_theme() + 1) % 3); menu_draw(); break;
   default: app_classic(); break;
   }
 }

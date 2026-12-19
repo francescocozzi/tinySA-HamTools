@@ -728,7 +728,7 @@ cell_drawline(int x0, int y0, int x1, int y1, pixel_t c)
   y1*=CELLWIDTH;
   while (1) {
     if ((uint32_t)x0 < CELLWIDTH)
-      cell_buffer[y0 + x0]|= c;
+      cell_buffer[y0 + x0] = c;   // plain write: OR-ing a colour on a white background gives white
     if (x0 == x1 && y0 == y1)
       return;
     int e2 = err;
